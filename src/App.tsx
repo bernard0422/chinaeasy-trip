@@ -4,7 +4,7 @@ import { ItineraryDisplay } from './components/ItineraryDisplay';
 import { EmptyState } from './components/EmptyState';
 import { ErrorState } from './components/ErrorState';
 import { generateItinerary } from './services/api';
-import { ItineraryOutput } from './types/itinerary';
+import { ItineraryOutput, TripSearchInput } from './types/itinerary';
 import { MapPin } from 'lucide-react';
 
 function App() {
@@ -12,13 +12,13 @@ function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (city: string, days: number) => {
+  const handleSubmit = async (input: TripSearchInput) => {
     setIsLoading(true);
     setError(null);
     setItinerary(null);
 
     try {
-      const response = await generateItinerary(city, days);
+      const response = await generateItinerary(input);
       setItinerary(response.output);
     } catch (err) {
       console.error('Error generating itinerary:', err);

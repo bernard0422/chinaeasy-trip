@@ -4,6 +4,12 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .field-control {
+    @apply w-full px-3 py-3 border-2 border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:border-[#0071C2];
+  }
+}
+
 * {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }

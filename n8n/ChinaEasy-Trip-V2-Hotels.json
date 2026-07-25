@@ -1,0 +1,150 @@
+{
+  "name": "ChinaEasy Trip V2 - Dates and Hotels",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "china-itinerary-v2",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "f18b51ac-4e58-4d79-a42f-824763a64644",
+      "name": "China Itinerary V2 Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-760, 0],
+      "webhookId": "chinaeasy-itinerary-v2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst body = input.body ?? input;\nconst allowedBudgets = ['economy', 'mid-range', 'luxury'];\nconst allowedCurrencies = ['MYR', 'CNY', 'USD', 'SGD'];\n\nconst request = {\n  city: String(body.city ?? '').trim(),\n  days: Number(body.days),\n  checkInDate: String(body.checkInDate ?? ''),\n  checkOutDate: String(body.checkOutDate ?? ''),\n  budget: String(body.budget ?? ''),\n  adults: Number(body.adults),\n  rooms: Number(body.rooms),\n  currency: String(body.currency ?? '')\n};\n\nif (!request.city) throw new Error('city is required');\nif (!Number.isInteger(request.days) || request.days < 1 || request.days > 30) throw new Error('days must be an integer between 1 and 30');\nif (!/^\\d{4}-\\d{2}-\\d{2}$/.test(request.checkInDate) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(request.checkOutDate)) throw new Error('valid check-in and check-out dates are required');\nconst checkIn = new Date(`${request.checkInDate}T12:00:00Z`);\nconst checkOut = new Date(`${request.checkOutDate}T12:00:00Z`);\nconst today = new Date();\ntoday.setUTCHours(0, 0, 0, 0);\nif (checkIn < today) throw new Error('check-in cannot be in the past');\nconst nights = Math.round((checkOut.getTime() - checkIn.getTime()) / 86400000);\nif (nights < 1) throw new Error('check-out must be after check-in');\nif (!allowedBudgets.includes(request.budget)) throw new Error('unsupported budget');\nif (!Number.isInteger(request.adults) || request.adults < 1 || request.adults > 10) throw new Error('adults must be between 1 and 10');\nif (!Number.isInteger(request.rooms) || request.rooms < 1 || request.rooms > 5 || request.rooms > request.adults) throw new Error('rooms must be between 1 and 5 and cannot exceed adults');\nif (!allowedCurrencies.includes(request.currency)) throw new Error('unsupported currency');\n\nreturn [{ json: { ...request, nights } }];"
+      },
+      "id": "311229d8-eb4d-4c62-ac91-2701fc3c37e6",
+      "name": "Validate V2 Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-520, 0]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create a practical {{ $json.days }}-day travel itinerary for {{ $json.city }}, China, starting {{ $json.checkInDate }}. The hotel stay is {{ $json.checkInDate }} to {{ $json.checkOutDate }} ({{ $json.nights }} nights) for {{ $json.adults }} adults in {{ $json.rooms }} room(s). The requested hotel tier is {{ $json.budget }} and preferred currency is {{ $json.currency }}.\\n\\nReturn ONLY valid JSON with this structure: {\"city\":\"{{ $json.city }}\",\"days\":{{ $json.days }},\"checkInDate\":\"{{ $json.checkInDate }}\",\"checkOutDate\":\"{{ $json.checkOutDate }}\",\"nights\":{{ $json.nights }},\"plan\":[{\"day\":1,\"date\":\"{{ $json.checkInDate }}\",\"summary\":\"Theme\",\"activities\":[{\"time\":\"09:00-11:00\",\"place\":\"Place\",\"description\":\"Description\"}]}],\"hotelSource\":\"ai\",\"hotelNotice\":\"AI-generated suggestions only. Live prices and availability are not verified.\",\"hotels\":[{\"name\":\"Hotel name\",\"area\":\"District\",\"category\":\"{{ $json.budget }}\",\"description\":\"Why it suits this trip\",\"price\":null,\"currency\":\"{{ $json.currency }}\",\"rating\":null,\"imageUrl\":null,\"bookingUrl\":null,\"availabilityVerified\":false}]}\\n\\nRequirements: exactly {{ $json.days }} sequential dated day objects, 3 or 4 practical activities per day, and exactly 5 distinct hotel suggestions. Never invent prices, ratings, availability, images, or booking links.",
+        "options": {
+          "systemMessage": "You are an expert China travel planner. Produce concise, realistic itineraries as strict JSON. Hotel suggestions are advisory until a live supplier is connected. Never output markdown or commentary outside JSON."
+        }
+      },
+      "id": "9b646fa2-e94f-4fd2-a457-c2239b63db27",
+      "name": "Generate V2 Itinerary",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [-260, 0]
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseFormat": "json_object",
+          "temperature": 0.6
+        }
+      },
+      "id": "9632e51f-6c20-4723-898e-f3d9ed3a8b89",
+      "name": "OpenRouter Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [-260, 220]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst raw = input.text ?? input.output ?? input.response ?? input;\nlet result = raw;\nif (typeof raw === 'string') {\n  const cleaned = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '').trim();\n  result = JSON.parse(cleaned);\n}\nif (Array.isArray(result)) result = result[0];\nif (result.output) result = result.output;\nif (result.itinerary && !result.plan) result.plan = result.itinerary;\nif (!result.city || !Number.isInteger(Number(result.days)) || !Array.isArray(result.plan)) throw new Error('AI returned an invalid itinerary');\n\nconst source = $('Validate V2 Request').first().json;\nconst start = new Date(`${source.checkInDate}T12:00:00Z`);\nresult.city = source.city;\nresult.days = source.days;\nresult.checkInDate = source.checkInDate;\nresult.checkOutDate = source.checkOutDate;\nresult.nights = source.nights;\nresult.plan = result.plan.slice(0, source.days).map((day, index) => {\n  const date = new Date(start);\n  date.setUTCDate(date.getUTCDate() + index);\n  return {\n    day: index + 1,\n    date: date.toISOString().slice(0, 10),\n    summary: String(day.summary ?? `Day ${index + 1}`),\n    activities: Array.isArray(day.activities) ? day.activities.slice(0, 4).map(activity => ({ time: String(activity.time ?? ''), place: String(activity.place ?? ''), description: String(activity.description ?? '') })) : []\n  };\n});\nresult.hotelSource = 'ai';\nresult.hotelNotice = 'AI-generated suggestions only. Live prices and availability are not verified.';\nresult.hotels = (Array.isArray(result.hotels) ? result.hotels : []).slice(0, 5).map(hotel => ({ name: String(hotel.name ?? 'Suggested hotel'), area: String(hotel.area ?? source.city), category: String(hotel.category ?? source.budget), description: String(hotel.description ?? ''), price: null, currency: source.currency, rating: null, imageUrl: null, bookingUrl: null, availabilityVerified: false }));\nreturn [{ json: { output: result } }];"
+      },
+      "id": "56d66640-3123-4e3e-91bd-13d1af946231",
+      "name": "Normalize V2 Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [20, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {"name": "Access-Control-Allow-Origin", "value": "*"},
+              {"name": "Content-Type", "value": "application/json"}
+            ]
+          }
+        }
+      },
+      "id": "dd2b135c-1e6c-47ae-848b-a42365c83771",
+      "name": "Return V2 JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [280, 0]
+    },
+    {
+      "parameters": {
+        "content": "## Booking.com Demand API — disabled until approved\\nCreate n8n credentials containing the Demand API bearer token and affiliate ID. Replace the AI hotel array only after sandbox validation and redirect compliance review. Keep the AI path as the fallback.",
+        "height": 180,
+        "width": 500,
+        "color": 5
+      },
+      "id": "4040ca23-9af7-40c0-bd55-14fe34c9beaa",
+      "name": "Booking.com Integration Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-500, 420]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://demandapi-sandbox.booking.com/3.2/accommodations/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "X-Affiliate-Id", "value": "SET_IN_CREDENTIAL_SETUP"}
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ booker: { country: 'my', platform: 'desktop' }, checkin: $json.checkInDate, checkout: $json.checkOutDate, guests: { number_of_adults: $json.adults, number_of_rooms: $json.rooms }, currency: $json.currency }) }}",
+        "options": {}
+      },
+      "id": "58cb9d1d-3df7-4242-8dd2-a675d6ca0739",
+      "name": "Booking.com Search (DISABLED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [20, 480],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "China Itinerary V2 Webhook": {
+      "main": [[{"node": "Validate V2 Request", "type": "main", "index": 0}]]
+    },
+    "Validate V2 Request": {
+      "main": [[{"node": "Generate V2 Itinerary", "type": "main", "index": 0}]]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [[{"node": "Generate V2 Itinerary", "type": "ai_languageModel", "index": 0}]]
+    },
+    "Generate V2 Itinerary": {
+      "main": [[{"node": "Normalize V2 Response", "type": "main", "index": 0}]]
+    },
+    "Normalize V2 Response": {
+      "main": [[{"node": "Return V2 JSON", "type": "main", "index": 0}]]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "c234fc65-eddb-4657-a5d0-a437e57d0332",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

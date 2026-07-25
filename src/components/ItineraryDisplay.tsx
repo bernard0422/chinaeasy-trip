@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MapPin, Clock, ChevronDown, ChevronUp, Calendar, Star } from 'lucide-react';
 import { ItineraryOutput } from '../types/itinerary';
+import { HotelRecommendations } from './HotelRecommendations';
 
 interface ItineraryDisplayProps {
   itinerary: ItineraryOutput;
@@ -34,6 +35,15 @@ export const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({ itinerary })
                 <Calendar className="w-4 h-4" />
                 <span className="text-sm font-medium">{itinerary.days} days</span>
               </div>
+              {itinerary.checkInDate && itinerary.checkOutDate && (
+                <div className="flex items-center gap-1">
+                  <Calendar className="w-4 h-4" />
+                  <span className="text-sm font-medium">
+                    {itinerary.checkInDate} – {itinerary.checkOutDate}
+                    {itinerary.nights ? ` · ${itinerary.nights} nights` : ''}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center gap-1">
                 <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
                 <span className="text-sm font-medium">Curated itinerary</span>
@@ -42,6 +52,12 @@ export const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({ itinerary })
           </div>
         </div>
       </div>
+
+      <HotelRecommendations
+        hotels={itinerary.hotels ?? []}
+        notice={itinerary.hotelNotice}
+        source={itinerary.hotelSource}
+      />
 
       {/* Daily Itinerary */}
       <div className="space-y-4">
@@ -62,7 +78,9 @@ export const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({ itinerary })
                     {dayPlan.day}
                   </div>
                   <div className="text-left">
-                    <h3 className="text-lg font-bold text-gray-900">Day {dayPlan.day}</h3>
+                    <h3 className="text-lg font-bold text-gray-900">
+                      Day {dayPlan.day}{dayPlan.date ? ` · ${dayPlan.date}` : ''}
+                    </h3>
                     <p className="text-sm text-gray-600 mt-0.5">{dayPlan.summary}</p>
                   </div>
                 </div>

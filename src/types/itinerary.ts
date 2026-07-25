@@ -6,14 +6,48 @@ export interface Activity {
 
 export interface DayPlan {
   day: number;
+  date?: string;
   summary: string;
   activities: Activity[];
+}
+
+export type BudgetLevel = 'economy' | 'mid-range' | 'luxury';
+export type Currency = 'MYR' | 'CNY' | 'USD' | 'SGD';
+
+export interface TripSearchInput {
+  city: string;
+  days: number;
+  checkInDate: string;
+  checkOutDate: string;
+  budget: BudgetLevel;
+  adults: number;
+  rooms: number;
+  currency: Currency;
+}
+
+export interface HotelRecommendation {
+  name: string;
+  area: string;
+  category: string;
+  description: string;
+  price: number | null;
+  currency: Currency;
+  rating: number | null;
+  imageUrl: string | null;
+  bookingUrl: string | null;
+  availabilityVerified: boolean;
 }
 
 export interface ItineraryOutput {
   city: string;
   days: number;
+  checkInDate?: string;
+  checkOutDate?: string;
+  nights?: number;
   plan: DayPlan[];
+  hotelSource?: 'ai' | 'booking.com';
+  hotelNotice?: string;
+  hotels?: HotelRecommendation[];
 }
 
 export interface ApiResponse {
