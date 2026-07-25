@@ -5,7 +5,6 @@ import { EmptyState } from './components/EmptyState';
 import { ErrorState } from './components/ErrorState';
 import { generateItinerary } from './services/api';
 import { ItineraryOutput, TripSearchInput } from './types/itinerary';
-import { MapPin } from 'lucide-react';
 
 function App() {
   const [itinerary, setItinerary] = useState<ItineraryOutput | null>(null);
@@ -34,9 +33,7 @@ function App() {
       <header className="booking-blue shadow-sm">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center gap-3">
-            <div className="bg-white p-2 rounded-lg">
-              <MapPin className="w-7 h-7 text-[#003B95]" />
-            </div>
+            <img src="/chinaeasy-trip-mark.svg" alt="" className="w-12 h-12 rounded-full shadow-sm" />
             <div>
               <h1 className="text-2xl font-bold text-white">ChinaEasy Trip</h1>
               <p className="text-sm text-blue-100">Plan your perfect China adventure</p>
@@ -66,7 +63,7 @@ function App() {
 
         {/* Footer */}
         <footer className="mt-12 text-center text-sm text-gray-600">
-          <p>© 2024 ChinaEasy Trip. Built with ❤️ for travelers exploring China.</p>
+          <p>© {new Date().getFullYear()} ChinaEasy Trip. Made for travelers exploring China.</p>
         </footer>
       </div>
     </div>
