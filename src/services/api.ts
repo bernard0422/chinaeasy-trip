@@ -1,7 +1,7 @@
 import { ApiResponse } from '../types/itinerary';
 
 const API_URL = import.meta.env.PROD 
-  ? 'https://n8n-oilhmbcr.sg-members-1.clawcloudrun.com/webhook/china-itinerary'
+  ? 'https://n8n.bernard-demo.com/webhook/china-itinerary'
   : '/api/webhook/china-itinerary';
 
 export async function generateItinerary(city: string, days: number): Promise<ApiResponse> {
