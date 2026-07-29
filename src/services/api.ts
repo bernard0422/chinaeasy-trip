@@ -1,20 +1,20 @@
-import { ApiResponse } from '../types/itinerary';
+import { ApiResponse, TripSearchInput } from '../types/itinerary';
 
 const API_URL = import.meta.env.PROD 
-  ? 'https://n8n-oilhmbcr.sg-members-1.clawcloudrun.com/webhook/china-itinerary'
-  : '/api/webhook/china-itinerary';
+  ? 'https://n8n.bernard-demo.com/webhook/china-itinerary-v2'
+  : '/api/webhook/china-itinerary-v2';
 
-export async function generateItinerary(city: string, days: number): Promise<ApiResponse> {
+export async function generateItinerary(input: TripSearchInput): Promise<ApiResponse> {
   try {
     console.log('Making request to:', API_URL);
-    console.log('Request payload:', { city, days });
+    console.log('Request payload:', input);
     
     const response = await fetch(API_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ city, days }),
+      body: JSON.stringify(input),
       mode: 'cors',
     });
 
