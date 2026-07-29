@@ -18,10 +18,18 @@ export default async function handler(request, response) {
     return response.status(400).json({ message: validationError });
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 120_000);
   const requestId = request.headers['x-request-id']
     || `cex-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const turnstileError = await verifyTurnstile(request, requestId);
+  if (turnstileError) {
+    return response.status(turnstileError.status).json({
+      message: turnstileError.message,
+      requestId,
+    });
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 120_000);
 
   try {
     const webhookResponse = await fetch(
@@ -68,6 +76,83 @@ export default async function handler(request, response) {
         : 'The itinerary service is temporarily unavailable.',
       requestId,
     });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function verifyTurnstile(request, requestId) {
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+  if (!secret) {
+    console.error('Turnstile secret is not configured', { requestId });
+    return {
+      status: 503,
+      message: 'Trip verification is temporarily unavailable.',
+    };
+  }
+
+  const tokenHeader = request.headers['x-turnstile-token'];
+  const token = Array.isArray(tokenHeader) ? tokenHeader[0] : tokenHeader;
+  if (typeof token !== 'string' || !token || token.length > 2048) {
+    return {
+      status: 403,
+      message: 'Please complete the security check and try again.',
+    };
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8_000);
+  try {
+    const forwardedFor = request.headers['x-forwarded-for'];
+    const remoteIp = typeof forwardedFor === 'string'
+      ? forwardedFor.split(',')[0].trim()
+      : '';
+    const verificationResponse = await fetch(
+      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          secret,
+          response: token,
+          remoteip: remoteIp || undefined,
+          idempotency_key: crypto.randomUUID(),
+        }),
+        signal: controller.signal,
+      },
+    );
+    const result = await verificationResponse.json();
+    const requestHostname = String(request.headers.host || '')
+      .split(':')[0]
+      .toLowerCase();
+    const hostnameMatches = typeof result.hostname === 'string'
+      && result.hostname.toLowerCase() === requestHostname;
+
+    if (!verificationResponse.ok
+      || result.success !== true
+      || result.action !== 'generate_itinerary'
+      || !hostnameMatches) {
+      console.warn('Turnstile verification rejected', {
+        requestId,
+        errorCodes: result['error-codes'] || [],
+        actionMatches: result.action === 'generate_itinerary',
+        hostnameMatches,
+      });
+      return {
+        status: 403,
+        message: 'Please complete the security check again.',
+      };
+    }
+    return null;
+  } catch (error) {
+    console.error('Turnstile verification failed', {
+      requestId,
+      timedOut: error instanceof Error && error.name === 'AbortError',
+    });
+    return {
+      status: 503,
+      message: 'Trip verification is temporarily unavailable.',
+    };
   } finally {
     clearTimeout(timeout);
   }

@@ -18,8 +18,9 @@ ChinaEasy Trip Hotels projects.
 
 ```text
 Browser
+  -> Cloudflare Turnstile challenge
   -> POST /api/itineraries/v3
-  -> Vercel server function
+  -> Vercel server function verifies the one-time Turnstile token
   -> n8n V3 production webhook
   -> OpenRouter
   -> validated V3 response
@@ -53,6 +54,31 @@ N8N_EXPLORER_WEBHOOK_URL
 ```
 
 Do not prefix it with `VITE_`; it must remain server-only.
+
+### Abuse protection
+
+Create a Cloudflare Turnstile widget in **Managed** mode and allow this hostname:
+
+```text
+chinaeasy-trip-explorer.vercel.app
+```
+
+Configure these Vercel variables for the Production environment:
+
+```text
+VITE_TURNSTILE_SITE_KEY
+TURNSTILE_SECRET_KEY
+```
+
+The site key is intentionally public. The secret key is read only by the Vercel
+function and must never use the `VITE_` prefix. Redeploy after adding the
+variables. Production fails closed when the secret is absent, so configure both
+keys before deploying this change.
+
+For local UI development, the app automatically uses Cloudflare's documented
+always-pass test site key. Local Vite requests still use the direct development
+proxy, so end-to-end verification of the server boundary should be performed on
+a Vercel preview configured with Cloudflare's test keys.
 
 ## Verification
 

@@ -12,11 +12,15 @@ export const EXPLORER_API_PATH = '/api/itineraries/v3';
  */
 export async function generateExplorerItinerary(
   request: ExplorerItineraryRequest,
+  turnstileToken: string,
   signal?: AbortSignal,
 ): Promise<ExplorerItineraryResponse> {
   const response = await fetch(EXPLORER_API_PATH, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Turnstile-Token': turnstileToken,
+    },
     body: JSON.stringify(request),
     credentials: 'same-origin',
     signal,

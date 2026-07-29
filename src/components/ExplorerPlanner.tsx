@@ -11,6 +11,7 @@ import {
 } from '../types/explorer';
 import { BudgetLevel, Currency } from '../types/itinerary';
 import { ExplorerResults } from './ExplorerResults';
+import { TurnstileChallenge } from './TurnstileChallenge';
 
 const stepOrder: PlannerStep[] = ['destination', 'dates', 'travellers', 'style', 'review'];
 const visibleSteps: Array<{ id: PlannerStep; label: string }> = [
@@ -69,6 +70,8 @@ export function ExplorerPlanner() {
   const [result, setResult] = useState<ExplorerItineraryResponse | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const length = useMemo(
     () => tripLength(draft.checkIn, draft.checkOut),
     [draft.checkIn, draft.checkOut],
@@ -150,11 +153,11 @@ export function ExplorerPlanner() {
 
   const generateTrip = async () => {
     const request = createRequest();
-    if (!request || isGenerating) return;
+    if (!request || !turnstileToken || isGenerating) return;
     setGenerationError(null);
     setIsGenerating(true);
     try {
-      const response = await generateExplorerItinerary(request);
+      const response = await generateExplorerItinerary(request, turnstileToken);
       setResult(response);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
@@ -165,6 +168,8 @@ export function ExplorerPlanner() {
       );
     } finally {
       setIsGenerating(false);
+      setTurnstileToken(null);
+      setTurnstileResetKey((current) => current + 1);
     }
   };
 
@@ -444,11 +449,15 @@ export function ExplorerPlanner() {
                   <li><span>3</span><div><strong>Accommodation</strong><small>Five suggestions, clearly marked if unverified</small></div></li>
                 </ol>
               </div>
+              <TurnstileChallenge
+                onTokenChange={setTurnstileToken}
+                resetKey={turnstileResetKey}
+              />
               {generationError && (
                 <div className="generation-error" role="alert">
                   <strong>We couldn’t generate this trip.</strong>
                   <span>{generationError}</span>
-                  <button type="button" onClick={generateTrip}>Try again</button>
+                  <span>Complete the security check again, then retry.</span>
                 </div>
               )}
             </section>
@@ -470,7 +479,7 @@ export function ExplorerPlanner() {
                 type="button"
                 className="primary-action"
                 onClick={generateTrip}
-                disabled={isGenerating}
+                disabled={isGenerating || !turnstileToken}
               >
                 {isGenerating ? 'Building your trip…' : 'Build my trip'}
                 <Sparkles />
