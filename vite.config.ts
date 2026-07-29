@@ -5,10 +5,10 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': {
+      '/api/itineraries/v3': {
         target: 'https://n8n.bernard-demo.com',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, ''),
+        rewrite: () => '/webhook/china-itinerary-v3',
       }
     }
   }
