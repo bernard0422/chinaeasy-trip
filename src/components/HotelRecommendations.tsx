@@ -3,11 +3,21 @@ import { HotelRecommendation } from '../types/itinerary';
 
 interface HotelRecommendationsProps {
   hotels: HotelRecommendation[];
+  city: string;
+  checkInDate?: string;
+  checkOutDate?: string;
   notice?: string;
   source?: 'ai' | 'booking.com';
 }
 
-export function HotelRecommendations({ hotels, notice, source }: HotelRecommendationsProps) {
+function buildBookingSearchUrl(hotelName: string, city: string, checkInDate?: string, checkOutDate?: string) {
+  const parameters = new URLSearchParams({ ss: `${hotelName}, ${city}, China` });
+  if (checkInDate) parameters.set('checkin', checkInDate);
+  if (checkOutDate) parameters.set('checkout', checkOutDate);
+  return `https://www.booking.com/searchresults.html?${parameters.toString()}`;
+}
+
+export function HotelRecommendations({ hotels, city, checkInDate, checkOutDate, notice, source }: HotelRecommendationsProps) {
   if (hotels.length === 0) return null;
 
   return (
@@ -64,11 +74,26 @@ export function HotelRecommendations({ hotels, notice, source }: HotelRecommenda
                     </>
                   ) : <span className="text-sm text-gray-500">Price not verified</span>}
                 </div>
-                {hotel.bookingUrl && hotel.availabilityVerified && (
-                  <a href={hotel.bookingUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 bg-[#0071C2] text-white text-sm font-semibold px-3 py-2 rounded-md hover:bg-[#003B95]">
-                    View <ExternalLink className="w-3.5 h-3.5" />
+                <div className="flex items-center gap-2">
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${hotel.name}, ${city}, China`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0071C2] hover:underline"
+                  >
+                    Map <MapPin className="w-3.5 h-3.5" />
                   </a>
-                )}
+                  <a
+                    href={hotel.bookingUrl && hotel.availabilityVerified
+                      ? hotel.bookingUrl
+                      : buildBookingSearchUrl(hotel.name, city, checkInDate, checkOutDate)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 bg-[#0071C2] text-white text-xs font-semibold px-3 py-2 rounded-md hover:bg-[#003B95]"
+                  >
+                    Search <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
               </div>
             </div>
           </article>

@@ -8,6 +8,14 @@
   .field-control {
     @apply w-full px-3 py-3 border-2 border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:border-[#0071C2];
   }
+
+  .result-nav-link {
+    @apply text-sm font-semibold text-[#003B95] bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded-md;
+  }
+
+  .result-action-button {
+    @apply inline-flex items-center gap-1.5 text-sm font-semibold text-gray-700 hover:text-[#003B95] border border-gray-200 hover:border-blue-300 px-3 py-2 rounded-md;
+  }
 }
 
 * {
@@ -39,4 +47,26 @@
 body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: white !important;
+  }
+
+  article,
+  section,
+  .shadow-md,
+  .shadow-sm {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
 }

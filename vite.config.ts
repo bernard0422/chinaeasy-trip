@@ -6,7 +6,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'https://n8n-oilhmbcr.sg-members-1.clawcloudrun.com',
+        target: 'https://n8n.bernard-demo.com',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       }

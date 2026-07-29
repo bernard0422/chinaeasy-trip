@@ -3,6 +3,7 @@ import { TripForm } from './components/TripForm';
 import { ItineraryDisplay } from './components/ItineraryDisplay';
 import { EmptyState } from './components/EmptyState';
 import { ErrorState } from './components/ErrorState';
+import { LoadingState } from './components/LoadingState';
 import { generateItinerary } from './services/api';
 import { ItineraryOutput, TripSearchInput } from './types/itinerary';
 
@@ -10,6 +11,7 @@ function App() {
   const [itinerary, setItinerary] = useState<ItineraryOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [formVersion, setFormVersion] = useState(0);
 
   const handleSubmit = async (input: TripSearchInput) => {
     setIsLoading(true);
@@ -27,10 +29,17 @@ function App() {
     }
   };
 
+  const handleReset = () => {
+    setItinerary(null);
+    setError(null);
+    setFormVersion((current) => current + 1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <header className="booking-blue shadow-sm">
+      <header className="booking-blue shadow-sm no-print">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center gap-3">
             <img src="/chinaeasy-trip-mark.svg" alt="" className="w-12 h-12 rounded-full shadow-sm" />
@@ -44,22 +53,16 @@ function App() {
 
       <div className="container mx-auto px-4 py-8 max-w-6xl">
         {/* Search Form */}
-        <TripForm onSubmit={handleSubmit} isLoading={isLoading} />
+        <div className="no-print">
+          <TripForm key={formVersion} onSubmit={handleSubmit} isLoading={isLoading} />
+        </div>
 
         {/* Content States */}
-        {isLoading && (
-          <div className="mt-8 bg-white rounded-lg shadow-md p-12 text-center">
-            <div className="flex flex-col items-center gap-4">
-              <div className="w-16 h-16 border-4 border-[#0071C2] border-t-transparent rounded-full animate-spin"></div>
-              <h3 className="text-xl font-semibold text-gray-900">Creating your itinerary...</h3>
-              <p className="text-gray-600">This will only take a moment</p>
-            </div>
-          </div>
-        )}
+        {isLoading && <LoadingState />}
 
         {!isLoading && error && <ErrorState message={error} />}
         {!isLoading && !error && !itinerary && <EmptyState />}
-        {!isLoading && !error && itinerary && <ItineraryDisplay itinerary={itinerary} />}
+        {!isLoading && !error && itinerary && <ItineraryDisplay itinerary={itinerary} onReset={handleReset} />}
 
         {/* Footer */}
         <footer className="mt-12 text-center text-sm text-gray-600">
