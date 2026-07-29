@@ -38,6 +38,17 @@ export interface HotelRecommendation {
   availabilityVerified: boolean;
 }
 
+export interface DestinationImage {
+  id: number | string;
+  imageUrl: string;
+  thumbnailUrl?: string;
+  alt: string;
+  photographer?: string;
+  photographerUrl?: string;
+  sourceUrl?: string;
+  source: 'pexels' | 'curated';
+}
+
 export interface ItineraryOutput {
   city: string;
   days: number;
@@ -48,6 +59,9 @@ export interface ItineraryOutput {
   hotelSource?: 'ai' | 'booking.com';
   hotelNotice?: string;
   hotels?: HotelRecommendation[];
+  destinationImages?: DestinationImage[];
+  imageSource?: 'pexels' | 'curated-fallback';
+  imageAttribution?: string | null;
 }
 
 export interface ApiResponse {

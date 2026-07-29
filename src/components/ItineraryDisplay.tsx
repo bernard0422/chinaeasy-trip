@@ -1,14 +1,34 @@
 import React, { useState } from 'react';
-import { MapPin, Clock, ChevronDown, ChevronUp, Calendar, Star } from 'lucide-react';
-import { ItineraryOutput } from '../types/itinerary';
+import { MapPin, Clock, ChevronDown, ChevronUp, Calendar, Star, ExternalLink } from 'lucide-react';
+import { citiesData } from '../data/cities';
+import { DestinationImage, ItineraryOutput } from '../types/itinerary';
 import { HotelRecommendations } from './HotelRecommendations';
 
 interface ItineraryDisplayProps {
   itinerary: ItineraryOutput;
 }
 
+function getFallbackImage(cityName: string): DestinationImage[] {
+  const city = Object.values(citiesData)
+    .flatMap((provinces) => Object.values(provinces))
+    .flat()
+    .find((candidate) => candidate.name.toLowerCase() === cityName.toLowerCase());
+
+  return city ? [{
+    id: `fallback-${city.name}`,
+    imageUrl: city.imageUrl.replace('w=400&h=300', 'w=1400&h=800'),
+    thumbnailUrl: city.imageUrl,
+    alt: `${city.name}, China scenic destination`,
+    source: 'curated',
+  }] : [];
+}
+
 export const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({ itinerary }) => {
   const [expandedDays, setExpandedDays] = useState<Set<number>>(new Set([1]));
+  const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
+  const destinationImages = itinerary.destinationImages?.filter((image) => image.imageUrl) ?? [];
+  const displayImages = destinationImages.length ? destinationImages : getFallbackImage(itinerary.city);
+  const selectedImage = displayImages.find((image) => image.imageUrl === selectedImageUrl) ?? displayImages[0];
 
   const toggleDay = (day: number) => {
     const newExpanded = new Set(expandedDays);
@@ -22,6 +42,72 @@ export const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({ itinerary })
 
   return (
     <div className="mt-8">
+      {selectedImage && (
+        <section className="bg-white rounded-lg shadow-md overflow-hidden mb-6" aria-label={`${itinerary.city} photo gallery`}>
+          <div className="relative bg-gray-100">
+            <img
+              src={selectedImage.imageUrl}
+              alt={selectedImage.alt || `${itinerary.city}, China`}
+              className="w-full h-64 sm:h-80 lg:h-[28rem] object-cover"
+            />
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent px-5 pt-16 pb-5">
+              <p className="text-white text-2xl sm:text-3xl font-bold">{itinerary.city}</p>
+              {selectedImage.source === 'pexels' && (
+                <p className="text-white/90 text-xs sm:text-sm mt-1">
+                  Photo by{' '}
+                  {selectedImage.photographerUrl ? (
+                    <a href={selectedImage.photographerUrl} target="_blank" rel="noreferrer" className="underline hover:text-white">
+                      {selectedImage.photographer || 'Pexels contributor'}
+                    </a>
+                  ) : selectedImage.photographer || 'Pexels contributor'}
+                  {' '}on{' '}
+                  <a href={selectedImage.sourceUrl || 'https://www.pexels.com'} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline hover:text-white">
+                    Pexels <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                </p>
+              )}
+            </div>
+          </div>
+
+          {displayImages.length > 1 && (
+            <div className="p-3 sm:p-4">
+              <div className="flex gap-3 overflow-x-auto pb-1" role="list" aria-label="Choose a destination photo">
+                {displayImages.map((image, index) => {
+                  const isSelected = image.imageUrl === selectedImage.imageUrl;
+                  return (
+                    <button
+                      key={`${image.id}-${index}`}
+                      type="button"
+                      onClick={() => setSelectedImageUrl(image.imageUrl)}
+                      className={`relative flex-none rounded-md overflow-hidden border-2 transition-all ${
+                        isSelected ? 'border-[#0071C2] ring-2 ring-blue-100' : 'border-transparent hover:border-gray-300'
+                      }`}
+                      aria-label={`Show destination photo ${index + 1}`}
+                      aria-pressed={isSelected}
+                      role="listitem"
+                    >
+                      <img
+                        src={image.thumbnailUrl || image.imageUrl}
+                        alt=""
+                        className="w-28 h-20 sm:w-36 sm:h-24 object-cover"
+                        loading="lazy"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              {itinerary.imageAttribution && (
+                <p className="text-xs text-gray-500 mt-3">
+                  <a href="https://www.pexels.com" target="_blank" rel="noreferrer" className="hover:text-[#0071C2] underline">
+                    {itinerary.imageAttribution}
+                  </a>
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Header Card */}
       <div className="bg-white rounded-lg shadow-md p-6 mb-6">
         <div className="flex items-start justify-between">

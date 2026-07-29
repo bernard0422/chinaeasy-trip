@@ -1,0 +1,100 @@
+{
+  "name": "ChinaEasy Trip - Pexels Destination Images Add-on",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "url": "https://api.pexels.com/v1/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $('Validate V2 Request').first().json.city + ' China scenic travel landmarks' }}"
+            },
+            {
+              "name": "orientation",
+              "value": "landscape"
+            },
+            {
+              "name": "size",
+              "value": "large"
+            },
+            {
+              "name": "locale",
+              "value": "en-US"
+            },
+            {
+              "name": "per_page",
+              "value": "6"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "64b58155-530f-45fe-a4b7-a3f5797b9971",
+      "name": "Search Pexels Destination Photos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const normalized = $('Normalize V2 Response').first().json;\nconst photos = Array.isArray($json.photos) ? $json.photos : [];\n\nconst destinationImages = photos.slice(0, 6).map((photo) => ({\n  id: Number(photo.id),\n  imageUrl: String(photo.src?.large2x ?? photo.src?.large ?? photo.src?.landscape ?? ''),\n  thumbnailUrl: String(photo.src?.medium ?? photo.src?.landscape ?? ''),\n  alt: String(photo.alt ?? `${normalized.output.city}, China scenic destination`),\n  photographer: String(photo.photographer ?? 'Pexels contributor'),\n  photographerUrl: String(photo.photographer_url ?? ''),\n  sourceUrl: String(photo.url ?? ''),\n  source: 'pexels'\n})).filter((photo) => photo.imageUrl);\n\nreturn [{\n  json: {\n    ...normalized,\n    output: {\n      ...normalized.output,\n      destinationImages,\n      imageSource: destinationImages.length ? 'pexels' : 'curated-fallback',\n      imageAttribution: destinationImages.length ? 'Photos provided by Pexels' : null\n    }\n  }\n}];"
+      },
+      "id": "6b288dd7-af2e-4a70-9c4b-1195667975d3",
+      "name": "Attach Destination Images",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Pexels setup\n1. Create an HTTP Header Auth credential named `Pexels API`.\n2. Header name: `Authorization`.\n3. Header value: your regenerated Pexels API key.\n4. Select that credential in **Search Pexels Destination Photos**.\n5. Connect: Normalize V2 Response -> Search Pexels Destination Photos -> Attach Destination Images -> Return V2 JSON.\n\nThe API key is intentionally not included in this export.",
+        "height": 260,
+        "width": 520,
+        "color": 4
+      },
+      "id": "a5ad8c23-fba8-41de-93e3-77f6392ecb75",
+      "name": "Pexels Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Search Pexels Destination Photos": {
+      "main": [
+        [
+          {
+            "node": "Attach Destination Images",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
