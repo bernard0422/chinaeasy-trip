@@ -1,0 +1,233 @@
+{
+  "name": "ChinaEasy Trip Explorer V3 - Isolated",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "china-itinerary-v3",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://chinaeasy-trip-explorer.vercel.app"
+        }
+      },
+      "id": "v3-webhook-001",
+      "name": "China Itinerary V3 Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-900, 0],
+      "webhookId": "chinaeasy-itinerary-explorer-v3"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst body = input.body ?? input;\nconst destination = body.destination ?? {};\nconst allowedBudgets = ['economy', 'mid-range', 'luxury'];\nconst allowedCurrencies = ['MYR', 'CNY', 'USD', 'SGD'];\nconst requestId = String(input.headers?.['x-request-id'] ?? `cex-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);\n\nconst request = {\n  requestId,\n  schemaVersion: String(body.schemaVersion ?? ''),\n  destination: {\n    id: String(destination.id ?? '').trim(),\n    name: String(destination.name ?? '').trim(),\n    province: String(destination.province ?? '').trim(),\n    country: String(destination.country ?? '').trim()\n  },\n  checkIn: String(body.checkIn ?? ''),\n  checkOut: String(body.checkOut ?? ''),\n  adults: Number(body.adults),\n  children: Number(body.children ?? 0),\n  rooms: Number(body.rooms),\n  budget: String(body.budget ?? ''),\n  currency: String(body.currency ?? ''),\n  interests: Array.isArray(body.interests) ? body.interests.map(value => String(value).trim()).filter(Boolean).slice(0, 8) : []\n};\n\nif (request.schemaVersion !== '3.0') throw new Error('schemaVersion must be 3.0');\nif (!/^[a-z0-9-]{3,80}$/i.test(request.destination.id)) throw new Error('a valid destination id is required');\nif (!request.destination.name || !request.destination.province) throw new Error('destination name and province are required');\nif (request.destination.country !== 'China') throw new Error('destination country must be China');\nif (!/^\\d{4}-\\d{2}-\\d{2}$/.test(request.checkIn) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(request.checkOut)) throw new Error('valid check-in and check-out dates are required');\nconst checkIn = new Date(`${request.checkIn}T12:00:00Z`);\nconst checkOut = new Date(`${request.checkOut}T12:00:00Z`);\nif (Number.isNaN(checkIn.getTime()) || Number.isNaN(checkOut.getTime())) throw new Error('dates are invalid');\nconst today = new Date();\ntoday.setUTCHours(0, 0, 0, 0);\nif (checkIn < today) throw new Error('check-in cannot be in the past');\nconst nights = Math.round((checkOut.getTime() - checkIn.getTime()) / 86400000);\nconst days = nights + 1;\nif (nights < 1) throw new Error('check-out must be after check-in');\nif (days > 30) throw new Error('trip cannot exceed 30 travel days');\nif (!Number.isInteger(request.adults) || request.adults < 1 || request.adults > 10) throw new Error('adults must be between 1 and 10');\nif (!Number.isInteger(request.children) || request.children < 0 || request.children > 6) throw new Error('children must be between 0 and 6');\nif (!Number.isInteger(request.rooms) || request.rooms < 1 || request.rooms > 5 || request.rooms > request.adults) throw new Error('rooms must be between 1 and 5 and cannot exceed adults');\nif (!allowedBudgets.includes(request.budget)) throw new Error('unsupported budget');\nif (!allowedCurrencies.includes(request.currency)) throw new Error('unsupported currency');\nif (request.interests.length < 1) throw new Error('at least one interest is required');\n\nreturn [{ json: { ...request, days, nights } }];"
+      },
+      "id": "v3-validate-002",
+      "name": "Validate V3 Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-650, 0]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create a practical, realistic China travel plan using this validated request:\\n\\nDestination: {{ $json.destination.name }}, {{ $json.destination.province }}, China\\nDates: {{ $json.checkIn }} through {{ $json.checkOut }}\\nTravel days: {{ $json.days }}\\nHotel nights: {{ $json.nights }}\\nGroup: {{ $json.adults }} adult(s), {{ $json.children }} child(ren), {{ $json.rooms }} room(s)\\nBudget: {{ $json.budget }}\\nCurrency: {{ $json.currency }}\\nInterests: {{ $json.interests.join(', ') }}\\n\\nReturn ONLY valid JSON with this exact top-level structure:\\n{\"overview\":{\"summary\":\"Concise trip introduction\",\"pace\":\"relaxed|balanced|active\",\"practicalNotes\":[\"note\"]},\"dailyPlan\":[{\"day\":1,\"summary\":\"Day theme\",\"activities\":[{\"time\":\"09:00-11:00\",\"place\":\"Specific place\",\"description\":\"Practical description\"}]}],\"accommodation\":[{\"name\":\"Hotel name\",\"area\":\"District or neighbourhood\",\"category\":\"{{ $json.budget }}\",\"description\":\"Why it suits this trip\"}]}\\n\\nRequirements:\\n- exactly {{ $json.days }} dailyPlan items in sequential order;\\n- 3 or 4 geographically sensible activities per day;\\n- account for arrival and departure timing on first and last days;\\n- include food, culture, scenery, and pacing according to the selected interests;\\n- practicalNotes must contain 3 to 6 concise notes;\\n- exactly 5 distinct accommodation suggestions;\\n- do not invent hotel prices, ratings, availability, images, or booking URLs;\\n- do not include markdown or commentary outside the JSON object.",
+        "options": {
+          "systemMessage": "You are a careful China travel planner. Produce concise, realistic, geographically sensible itineraries as strict JSON. Treat hotel suggestions as unverified editorial ideas, not live inventory. Never fabricate price, rating, availability, image, or booking data."
+        }
+      },
+      "id": "v3-generate-003",
+      "name": "Generate V3 Itinerary",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [-380, 0]
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseFormat": "json_object",
+          "temperature": 0.45
+        }
+      },
+      "id": "v3-openrouter-004",
+      "name": "OpenRouter Chat Model V3",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [-380, 230]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst raw = input.text ?? input.output ?? input.response ?? input;\nlet ai = raw;\nif (typeof raw === 'string') {\n  const cleaned = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '').trim();\n  ai = JSON.parse(cleaned);\n}\nif (Array.isArray(ai)) ai = ai[0];\nif (ai.output) ai = ai.output;\n\nconst source = $('Validate V3 Request').first().json;\nif (!ai || typeof ai !== 'object') throw new Error('AI response must be an object');\nif (!ai.overview || typeof ai.overview !== 'object') throw new Error('AI response is missing overview');\nif (!Array.isArray(ai.dailyPlan) || ai.dailyPlan.length < source.days) throw new Error('AI response does not contain every travel day');\nif (!Array.isArray(ai.accommodation) || ai.accommodation.length < 5) throw new Error('AI response must contain five accommodation suggestions');\n\nconst start = new Date(`${source.checkIn}T12:00:00Z`);\nconst dailyPlan = ai.dailyPlan.slice(0, source.days).map((day, index) => {\n  const date = new Date(start);\n  date.setUTCDate(date.getUTCDate() + index);\n  const activities = Array.isArray(day.activities) ? day.activities.slice(0, 4).map(activity => ({\n    time: String(activity.time ?? '').trim(),\n    place: String(activity.place ?? '').trim(),\n    description: String(activity.description ?? '').trim()\n  })).filter(activity => activity.time && activity.place && activity.description) : [];\n  if (activities.length < 3) throw new Error(`AI response has too few activities for day ${index + 1}`);\n  return {\n    day: index + 1,\n    date: date.toISOString().slice(0, 10),\n    summary: String(day.summary ?? `Day ${index + 1}`).trim(),\n    activities\n  };\n});\n\nconst accommodation = ai.accommodation.slice(0, 5).map(hotel => ({\n  name: String(hotel.name ?? '').trim(),\n  area: String(hotel.area ?? source.destination.name).trim(),\n  category: source.budget,\n  description: String(hotel.description ?? '').trim(),\n  price: null,\n  currency: source.currency,\n  rating: null,\n  imageUrl: null,\n  bookingUrl: null,\n  availabilityVerified: false\n}));\nif (accommodation.some(hotel => !hotel.name || !hotel.description)) throw new Error('AI returned an incomplete accommodation suggestion');\n\nconst response = {\n  schemaVersion: '3.0',\n  requestId: source.requestId,\n  destination: {\n    id: source.destination.id,\n    name: source.destination.name,\n    province: source.destination.province,\n    country: 'China'\n  },\n  tripDetails: {\n    checkIn: source.checkIn,\n    checkOut: source.checkOut,\n    days: source.days,\n    nights: source.nights,\n    adults: source.adults,\n    children: source.children,\n    rooms: source.rooms,\n    budget: source.budget,\n    currency: source.currency,\n    interests: source.interests,\n    summary: String(ai.overview.summary ?? '').trim(),\n    pace: String(ai.overview.pace ?? 'balanced').trim(),\n    practicalNotes: Array.isArray(ai.overview.practicalNotes) ? ai.overview.practicalNotes.slice(0, 6).map(note => String(note).trim()).filter(Boolean) : []\n  },\n  dailyPlan,\n  accommodation,\n  media: [],\n  mediaSource: 'curated-fallback',\n  warnings: [\n    'Accommodation suggestions are AI-generated and unverified. Live prices and availability are not included.',\n    'Destination media will use the curated frontend catalogue until a verified media provider branch is enabled.'\n  ],\n  generatedAt: new Date().toISOString()\n};\n\nreturn [{ json: response }];"
+      },
+      "id": "v3-normalize-005",
+      "name": "Normalize V3 Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-90, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "https://chinaeasy-trip-explorer.vercel.app"
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      },
+      "id": "v3-return-006",
+      "name": "Return V3 JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [190, 0]
+    },
+    {
+      "parameters": {
+        "content": "## Explorer V3 isolation\\nThis workflow uses only `/webhook/china-itinerary-v3`. Keep it inactive until the OpenRouter credential is selected and the test webhook passes. Do not replace or reconnect either V1 or V2.",
+        "height": 170,
+        "width": 460,
+        "color": 4
+      },
+      "id": "v3-note-isolation-007",
+      "name": "V3 Isolation Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-900, -300]
+    },
+    {
+      "parameters": {
+        "content": "## Provider branches remain disabled\\nUse curated frontend artwork initially. Add Pexels only after destination scoring is verified. Keep Booking.com disabled until Demand API credentials, sandbox validation, affiliate attribution, and redirect compliance are approved.",
+        "height": 190,
+        "width": 520,
+        "color": 5
+      },
+      "id": "v3-note-providers-008",
+      "name": "Disabled Provider Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-120, 360]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.pexels.com/v1/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.destination.name + ', ' + $json.destination.province + ', China landmark travel' }}"
+            },
+            {
+              "name": "per_page",
+              "value": "12"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "v3-pexels-disabled-009",
+      "name": "Pexels Search V3 (DISABLED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [230, 390],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://demandapi-sandbox.booking.com/3.2/accommodations/search",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ booker: { country: 'my', platform: 'desktop' }, checkin: $json.tripDetails.checkIn, checkout: $json.tripDetails.checkOut, guests: { number_of_adults: $json.tripDetails.adults, number_of_rooms: $json.tripDetails.rooms }, currency: $json.tripDetails.currency }) }}",
+        "options": {}
+      },
+      "id": "v3-booking-disabled-010",
+      "name": "Booking.com Search V3 (DISABLED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 390],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "China Itinerary V3 Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate V3 Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate V3 Request": {
+      "main": [
+        [
+          {
+            "node": "Generate V3 Itinerary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model V3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate V3 Itinerary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate V3 Itinerary": {
+      "main": [
+        [
+          {
+            "node": "Normalize V3 Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize V3 Response": {
+      "main": [
+        [
+          {
+            "node": "Return V3 JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "6b397120-7101-4c7c-bc54-466707f34567",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

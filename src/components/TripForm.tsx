@@ -1,81 +1,92 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Search, Calendar, MapPin, ChevronDown } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Calendar, ChevronDown, Hotel, MapPin, Search, Users } from 'lucide-react';
 import { citiesData, CityInfo } from '../data/cities';
+import { BudgetLevel, Currency, TripSearchInput } from '../types/itinerary';
 
 interface TripFormProps {
-  onSubmit: (city: string, days: number) => void;
+  onSubmit: (input: TripSearchInput) => void;
   isLoading: boolean;
 }
 
-export const TripForm: React.FC<TripFormProps> = ({ onSubmit, isLoading }) => {
+function toDateInputValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function futureDate(daysFromToday: number): string {
+  const date = new Date();
+  date.setHours(12, 0, 0, 0);
+  date.setDate(date.getDate() + daysFromToday);
+  return toDateInputValue(date);
+}
+
+export function TripForm({ onSubmit, isLoading }: TripFormProps) {
   const [selectedCity, setSelectedCity] = useState('');
-  const [selectedDays, setSelectedDays] = useState(5);
+  const [checkInDate, setCheckInDate] = useState(() => futureDate(30));
+  const [checkOutDate, setCheckOutDate] = useState(() => futureDate(35));
+  const [budget, setBudget] = useState<BudgetLevel>('mid-range');
+  const [adults, setAdults] = useState(2);
+  const [rooms, setRooms] = useState(1);
+  const [currency, setCurrency] = useState<Currency>('MYR');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (selectedCity) {
-      onSubmit(selectedCity, selectedDays);
-    }
+  const today = toDateInputValue(new Date());
+  const stayDays = checkInDate && checkOutDate
+    ? Math.round((new Date(`${checkOutDate}T12:00:00`).getTime() - new Date(`${checkInDate}T12:00:00`).getTime()) / 86400000)
+    : 0;
+  const tripDays = stayDays > 0 ? stayDays + 1 : 0;
+  const dateError = checkInDate < today
+    ? 'Check-in cannot be in the past.'
+    : stayDays < 1
+      ? 'Check-out must be after check-in.'
+      : tripDays > 30
+        ? 'The date range cannot exceed 30 travel days.'
+      : '';
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedCity || dateError || rooms > adults) return;
+    onSubmit({
+      city: selectedCity,
+      days: tripDays,
+      checkInDate,
+      checkOutDate,
+      budget,
+      adults,
+      rooms,
+      currency,
+    });
   };
 
-  const daysOptions = Array.from({ length: 30 }, (_, i) => i + 1);
-
-  // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsDropdownOpen(false);
       }
     };
-
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Get grouped cities with search filter
-  const getGroupedCities = () => {
-    const grouped: Array<{
-      region: string;
-      provinces: Array<{
-        province: string;
-        cities: Array<{ city: CityInfo; province: string; region: string }>;
-      }>;
-    }> = [];
-
-    Object.entries(citiesData).forEach(([region, provinces]) => {
-      const filteredProvinces: Array<{
-        province: string;
-        cities: Array<{ city: CityInfo; province: string; region: string }>;
-      }> = [];
-
-      Object.entries(provinces).forEach(([province, cities]) => {
-        const filteredCities = cities
-          .filter((city) => {
-            if (!searchQuery) return true;
-            const query = searchQuery.toLowerCase();
-            return (
-              city.name.toLowerCase().includes(query) ||
-              province.toLowerCase().includes(query) ||
-              region.toLowerCase().includes(query)
-            );
-          })
-          .map((city) => ({ city, province, region }));
-
-        if (filteredCities.length > 0) {
-          filteredProvinces.push({ province, cities: filteredCities });
-        }
-      });
-
-      if (filteredProvinces.length > 0) {
-        grouped.push({ region, provinces: filteredProvinces });
-      }
-    });
-
-    return grouped;
-  };
+  const groupedCities = Object.entries(citiesData).flatMap(([region, provinces]) => {
+    const filteredProvinces = Object.entries(provinces).map(([province, cities]) => ({
+      province,
+      cities: cities
+        .filter((city: CityInfo) => {
+          if (!searchQuery) return true;
+          const query = searchQuery.toLowerCase();
+          return city.name.toLowerCase().includes(query)
+            || province.toLowerCase().includes(query)
+            || region.toLowerCase().includes(query);
+        })
+        .map((city: CityInfo) => ({ city, province, region })),
+    })).filter(({ cities }) => cities.length > 0);
+    return filteredProvinces.length > 0 ? [{ region, provinces: filteredProvinces }] : [];
+  });
 
   const handleCitySelect = (cityName: string) => {
     setSelectedCity(cityName);
@@ -83,133 +94,145 @@ export const TripForm: React.FC<TripFormProps> = ({ onSubmit, isLoading }) => {
     setIsDropdownOpen(false);
   };
 
-  const groupedCities = getGroupedCities();
-  const hasResults = groupedCities.length > 0;
+  const handleCheckInChange = (value: string) => {
+    setCheckInDate(value);
+    if (!value) return;
+
+    const nextDay = new Date(`${value}T12:00:00`);
+    nextDay.setDate(nextDay.getDate() + 1);
+    if (!checkOutDate || checkOutDate <= value) {
+      setCheckOutDate(toDateInputValue(nextDay));
+    }
+  };
 
   return (
     <div className="bg-white rounded-lg shadow-md">
       <div className="bg-gradient-to-r from-[#003B95] to-[#0071C2] px-6 py-4 rounded-t-lg">
         <h2 className="text-xl font-bold text-white">Search for your trip</h2>
-        <p className="text-sm text-blue-100 mt-1">Discover amazing destinations in China</p>
+        <p className="text-sm text-blue-100 mt-1">Plan your itinerary and find a great place to stay</p>
       </div>
 
       <form onSubmit={handleSubmit} className="p-6">
-        <div className="grid md:grid-cols-2 gap-4">
-          {/* City Selection with Option Groups */}
-          <div ref={dropdownRef} className="relative z-50">
-            <label htmlFor="city" className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-2">
-              <MapPin className="w-4 h-4" />
-              Destination
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div ref={dropdownRef} className="relative z-50 lg:col-span-2">
+            <label htmlFor="city-search" className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-2">
+              <MapPin className="w-4 h-4" /> Destination
             </label>
-            
             <div className="relative">
               <input
+                id="city-search"
                 type="text"
                 value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
+                onChange={(event) => {
+                  setSearchQuery(event.target.value);
+                  setSelectedCity('');
                   setIsDropdownOpen(true);
                 }}
                 onFocus={() => setIsDropdownOpen(true)}
                 placeholder="Where are you going?"
-                className="w-full px-4 py-3 pr-10 border-2 border-gray-300 rounded-md focus:outline-none focus:border-[#0071C2] text-gray-900 bg-white transition-colors"
+                className="w-full px-4 py-3 pr-10 border-2 border-gray-300 rounded-md focus:outline-none focus:border-[#0071C2]"
+                autoComplete="off"
                 required
               />
-              <ChevronDown className={`absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 ${isDropdownOpen ? 'rotate-180' : ''}`} />
             </div>
-
-            {/* Custom Dropdown with Option Groups */}
             {isDropdownOpen && (
               <div className="absolute z-[100] w-full mt-2 bg-white border-2 border-gray-200 rounded-md shadow-xl max-h-96 overflow-y-auto">
-                {!hasResults ? (
+                {groupedCities.length === 0 ? (
                   <div className="px-4 py-3 text-gray-500 text-center">No cities found</div>
-                ) : (
-                  groupedCities.map(({ region, provinces }) => (
-                    <div key={region} className="border-b border-gray-200 last:border-b-0">
-                      {/* Region Header */}
-                      <div className="sticky top-0 bg-gradient-to-r from-[#003B95] to-[#0071C2] px-4 py-2 z-10">
-                        <h3 className="text-sm font-bold text-white">{region}</h3>
-                      </div>
-
-                      {/* Provinces and Cities */}
-                      {provinces.map(({ province, cities }) => (
-                        <div key={`${region}-${province}`}>
-                          {/* Province Subheader */}
-                          <div className="bg-gray-50 px-4 py-1.5 border-b border-gray-200">
-                            <h4 className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
-                              {province}
-                            </h4>
-                          </div>
-
-                          {/* Cities */}
-                          {cities.map(({ city }) => (
-                            <button
-                              key={`${province}-${city.name}`}
-                              type="button"
-                              onClick={() => handleCitySelect(city.name)}
-                              className="w-full flex items-center gap-3 px-4 py-3 hover:bg-blue-50 transition-colors text-left border-b border-gray-100 last:border-b-0"
-                            >
-                              <img
-                                src={city.imageUrl}
-                                alt={city.name}
-                                className="w-16 h-12 object-cover rounded flex-shrink-0"
-                                loading="lazy"
-                              />
-                              <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-gray-900 truncate">{city.name}</div>
-                                <div className="text-sm text-gray-500 truncate">{province}</div>
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                      ))}
+                ) : groupedCities.map(({ region, provinces }) => (
+                  <div key={region} className="border-b border-gray-200 last:border-b-0">
+                    <div className="sticky top-0 bg-gradient-to-r from-[#003B95] to-[#0071C2] px-4 py-2 z-10">
+                      <h3 className="text-sm font-bold text-white">{region}</h3>
                     </div>
-                  ))
-                )}
+                    {provinces.map(({ province, cities }) => (
+                      <div key={`${region}-${province}`}>
+                        <div className="bg-gray-50 px-4 py-1.5 border-b border-gray-200">
+                          <h4 className="text-xs font-semibold text-gray-600 uppercase tracking-wide">{province}</h4>
+                        </div>
+                        {cities.map(({ city }) => (
+                          <button
+                            key={`${province}-${city.name}`}
+                            type="button"
+                            onClick={() => handleCitySelect(city.name)}
+                            className="w-full flex items-center gap-3 px-4 py-3 hover:bg-blue-50 text-left border-b border-gray-100"
+                          >
+                            <img src={city.imageUrl} alt="" className="w-16 h-12 object-cover rounded flex-shrink-0" loading="lazy" />
+                            <span>
+                              <span className="block font-semibold text-gray-900">{city.name}</span>
+                              <span className="block text-sm text-gray-500">{province}</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                ))}
               </div>
             )}
           </div>
 
-          {/* Days Selection */}
-          <div className="relative z-10">
-            <label htmlFor="days" className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-2">
-              <Calendar className="w-4 h-4" />
-              Duration
-            </label>
-            <select
-              id="days"
-              value={selectedDays}
-              onChange={(e) => setSelectedDays(Number(e.target.value))}
-              className="w-full px-4 py-3 border-2 border-gray-300 rounded-md focus:outline-none focus:border-[#0071C2] text-gray-900 bg-white transition-colors"
-              required
-            >
-              {daysOptions.map((day) => (
-                <option key={day} value={day}>
-                  {day} {day === 1 ? 'day' : 'days'}
-                </option>
-              ))}
+          <Field label="Check-in" icon={<Calendar className="w-4 h-4" />}>
+            <input type="date" value={checkInDate} min={today} onChange={(event) => handleCheckInChange(event.target.value)} className="field-control" required />
+          </Field>
+          <Field label="Check-out" icon={<Calendar className="w-4 h-4" />}>
+            <input type="date" value={checkOutDate} min={checkInDate || today} onChange={(event) => setCheckOutDate(event.target.value)} className="field-control" required />
+          </Field>
+
+          <Field label="Trip length" icon={<Calendar className="w-4 h-4" />}>
+            <div className="field-control flex items-center bg-gray-50 text-gray-800" aria-live="polite">
+              {tripDays > 0 ? `${tripDays} travel days · ${stayDays} ${stayDays === 1 ? 'night' : 'nights'}` : 'Select your dates'}
+            </div>
+          </Field>
+          <Field label="Budget" icon={<Hotel className="w-4 h-4" />}>
+            <select value={budget} onChange={(event) => setBudget(event.target.value as BudgetLevel)} className="field-control">
+              <option value="economy">Economy</option>
+              <option value="mid-range">Mid-range</option>
+              <option value="luxury">Luxury</option>
             </select>
-          </div>
+          </Field>
+          <Field label="Adults" icon={<Users className="w-4 h-4" />}>
+            <select value={adults} onChange={(event) => {
+              const value = Number(event.target.value);
+              setAdults(value);
+              setRooms((current) => Math.min(current, value));
+            }} className="field-control">
+              {Array.from({ length: 10 }, (_, index) => index + 1).map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </Field>
+          <Field label="Rooms" icon={<Hotel className="w-4 h-4" />}>
+            <select value={rooms} onChange={(event) => setRooms(Number(event.target.value))} className="field-control">
+              {Array.from({ length: Math.min(5, adults) }, (_, index) => index + 1).map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </Field>
+          <Field label="Currency" icon={<span className="font-bold text-xs">FX</span>}>
+            <select value={currency} onChange={(event) => setCurrency(event.target.value as Currency)} className="field-control">
+              {(['MYR', 'CNY', 'USD', 'SGD'] as Currency[]).map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </Field>
         </div>
 
-        <button
-          type="submit"
-          disabled={isLoading || !selectedCity}
-          className="mt-6 w-full bg-[#0071C2] hover:bg-[#003B95] text-white font-semibold py-3.5 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-base"
-        >
-          {isLoading ? (
-            <>
-              <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
-              Searching...
-            </>
-          ) : (
-            <>
-              <Search className="w-5 h-5" />
-              Search
-            </>
-          )}
+        {dateError && <p className="mt-4 text-sm text-red-600" role="alert">{dateError}</p>}
+
+        <button type="submit" disabled={isLoading || !selectedCity || Boolean(dateError)} className="mt-6 w-full bg-[#0071C2] hover:bg-[#003B95] text-white font-semibold py-3.5 px-6 rounded-md disabled:opacity-50 flex items-center justify-center gap-2">
+          {isLoading ? <><span className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent" /> Planning...</> : <><Search className="w-5 h-5" /> Build trip plan</>}
         </button>
       </form>
     </div>
   );
-};
+}
+
+interface FieldProps {
+  label: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}
+
+function Field({ label, icon, children }: FieldProps) {
+  return (
+    <label className="block">
+      <span className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-2">{icon}{label}</span>
+      {children}
+    </label>
+  );
+}

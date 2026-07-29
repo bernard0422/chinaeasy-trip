@@ -1,0 +1,124 @@
+{
+  "name": "ChinaEasy Trip - Pexels Destination Images Add-on",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const normalized = $('Normalize V2 Response').first().json;\nconst city = String(normalized.output.city ?? '').trim();\n\nconst profiles = {\n  'beijing': { landmarks: ['Forbidden City', 'Great Wall', 'Temple of Heaven'], terms: ['beijing', 'forbidden city', 'great wall', 'temple of heaven'] },\n  'shanghai': { landmarks: ['The Bund', 'Pudong skyline', 'Oriental Pearl Tower'], terms: ['shanghai', 'the bund', 'pudong', 'oriental pearl'] },\n  \"xi'an\": { landmarks: ['Terracotta Army', \"Xi'an City Wall\", 'Bell Tower'], terms: [\"xi'an\", 'xian', 'terracotta', 'city wall', 'bell tower'] },\n  'guilin': { landmarks: ['Li River', 'karst mountains', 'Yangshuo'], terms: ['guilin', 'li river', 'karst', 'yangshuo'] },\n  'zhangjiajie': { landmarks: ['sandstone pillars', 'Tianmen Mountain', 'Wulingyuan'], terms: ['zhangjiajie', 'sandstone pillars', 'tianmen', 'wulingyuan'] },\n  'chengdu': { landmarks: ['Chengdu panda base', 'Sichuan', 'Jinli Street'], terms: ['chengdu', 'panda', 'sichuan', 'jinli'] },\n  'hangzhou': { landmarks: ['West Lake', 'Leifeng Pagoda', 'Longjing'], terms: ['hangzhou', 'west lake', 'leifeng', 'longjing'] },\n  'suzhou': { landmarks: ['classical gardens', 'canals', 'Humble Administrator Garden'], terms: ['suzhou', 'classical garden', 'canal', 'humble administrator'] },\n  'chongqing': { landmarks: ['Hongya Cave', 'Yangtze River skyline', 'Liziba'], terms: ['chongqing', 'hongya', 'yangtze', 'liziba'] },\n  'harbin': { landmarks: ['Harbin Ice Festival', 'Saint Sophia Cathedral'], terms: ['harbin', 'ice festival', 'saint sophia', 'st sophia'] },\n  'lijiang': { landmarks: ['Lijiang Old Town', 'Jade Dragon Snow Mountain'], terms: ['lijiang', 'old town', 'jade dragon'] },\n  'dali': { landmarks: ['Erhai Lake', 'Cangshan Mountain', 'Dali Old Town'], terms: ['dali', 'erhai', 'cangshan'] },\n  'sanya': { landmarks: ['Sanya beach', 'Hainan coast', 'Yalong Bay'], terms: ['sanya', 'hainan', 'yalong bay'] },\n  'xiamen': { landmarks: ['Gulangyu Island', 'Xiamen coast'], terms: ['xiamen', 'gulangyu'] },\n  'guangzhou': { landmarks: ['Canton Tower', 'Pearl River'], terms: ['guangzhou', 'canton tower', 'pearl river'] },\n  'shenzhen': { landmarks: ['Shenzhen skyline', 'Shenzhen Bay'], terms: ['shenzhen', 'shenzhen bay'] },\n  'nanjing': { landmarks: ['Nanjing City Wall', 'Confucius Temple', 'Sun Yat-sen Mausoleum'], terms: ['nanjing', 'city wall', 'confucius temple', 'sun yat-sen'] },\n  'wuhan': { landmarks: ['Yellow Crane Tower', 'Yangtze River'], terms: ['wuhan', 'yellow crane', 'yangtze'] },\n  'lhasa': { landmarks: ['Potala Palace', 'Jokhang Temple'], terms: ['lhasa', 'potala', 'jokhang'] },\n  'dunhuang': { landmarks: ['Mogao Caves', 'Crescent Lake', 'Gobi desert'], terms: ['dunhuang', 'mogao', 'crescent lake', 'gobi'] }\n};\n\nconst profile = profiles[city.toLowerCase()];\nconst landmarks = profile?.landmarks ?? [`${city} landmark`, `${city} cityscape`];\nconst matchTerms = profile?.terms ?? [city.toLowerCase()];\n\nreturn [{ json: {\n  searchQuery: `${city}, China, ${landmarks.join(', ')}, scenic travel photography`,\n  matchTerms\n} }];"
+      },
+      "id": "bf5db70f-a488-49ef-92de-cf72b80d4761",
+      "name": "Build Pexels Search Profile",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "url": "https://api.pexels.com/v1/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.searchQuery }}"
+            },
+            {
+              "name": "orientation",
+              "value": "landscape"
+            },
+            {
+              "name": "size",
+              "value": "large"
+            },
+            {
+              "name": "locale",
+              "value": "en-US"
+            },
+            {
+              "name": "per_page",
+              "value": "18"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "64b58155-530f-45fe-a4b7-a3f5797b9971",
+      "name": "Search Pexels Destination Photos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const normalized = $('Normalize V2 Response').first().json;\nconst profile = $('Build Pexels Search Profile').first().json;\nconst photos = Array.isArray($json.photos) ? $json.photos : [];\nconst terms = Array.isArray(profile.matchTerms) ? profile.matchTerms : [];\n\nconst ranked = photos.map((photo) => {\n  const searchable = `${photo.alt ?? ''} ${photo.url ?? ''}`.toLowerCase();\n  const score = terms.reduce((total, term) => total + (searchable.includes(String(term).toLowerCase()) ? 1 : 0), 0);\n  return { photo, score };\n}).filter(({ score }) => score > 0).sort((a, b) => b.score - a.score);\n\n// Fewer than three relevant matches is treated as low confidence.\n// Returning an empty array activates the frontend's curated city fallback.\nconst selected = ranked.length >= 3 ? ranked.slice(0, 6).map(({ photo }) => photo) : [];\nconst destinationImages = selected.map((photo) => ({\n  id: Number(photo.id),\n  imageUrl: String(photo.src?.large2x ?? photo.src?.large ?? photo.src?.landscape ?? ''),\n  thumbnailUrl: String(photo.src?.medium ?? photo.src?.landscape ?? ''),\n  alt: String(photo.alt ?? `${normalized.output.city}, China scenic destination`),\n  photographer: String(photo.photographer ?? 'Pexels contributor'),\n  photographerUrl: String(photo.photographer_url ?? ''),\n  sourceUrl: String(photo.url ?? ''),\n  source: 'pexels'\n})).filter((photo) => photo.imageUrl);\n\nreturn [{\n  json: {\n    ...normalized,\n    output: {\n      ...normalized.output,\n      destinationImages,\n      imageSource: destinationImages.length ? 'pexels' : 'curated-fallback',\n      imageAttribution: destinationImages.length ? 'Photos provided by Pexels' : null\n    }\n  }\n}];"
+      },
+      "id": "6b288dd7-af2e-4a70-9c4b-1195667975d3",
+      "name": "Attach Destination Images",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Pexels setup\n1. Create an HTTP Header Auth credential named `Pexels API`.\n2. Header name: `Authorization`.\n3. Header value: your regenerated Pexels API key.\n4. Select that credential in **Search Pexels Destination Photos**.\n5. Connect: Normalize V2 Response -> Build Pexels Search Profile -> Search Pexels Destination Photos -> Attach Destination Images -> Return V2 JSON.\n\nThe API key is intentionally not included in this export. Update the profile map when adding destination-specific landmarks.",
+        "height": 260,
+        "width": 520,
+        "color": 4
+      },
+      "id": "a5ad8c23-fba8-41de-93e3-77f6392ecb75",
+      "name": "Pexels Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Build Pexels Search Profile": {
+      "main": [
+        [
+          {
+            "node": "Search Pexels Destination Photos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Pexels Destination Photos": {
+      "main": [
+        [
+          {
+            "node": "Attach Destination Images",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

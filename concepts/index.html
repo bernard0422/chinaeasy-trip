@@ -1,0 +1,955 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Three design concepts for the isolated ChinaEasy Trip Explorer rebuild."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect width=%2232%22 height=%2232%22 rx=%229%22 fill=%22%23cf3f32%22/><circle cx=%2216%22 cy=%2213%22 r=%226%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222%22/><circle cx=%2216%22 cy=%2213%22 r=%222%22 fill=%22white%22/><path d=%22M12 18l4 7 4-7%22 fill=%22white%22/></svg>"
+    />
+    <title>ChinaEasy Trip Explorer — Design Concepts</title>
+    <style>
+      :root {
+        color: #182521;
+        background: #f4f1e9;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        font-synthesis: none;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-width: 320px;
+        min-height: 100vh;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      .review-bar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        padding: 14px clamp(18px, 4vw, 64px);
+        color: white;
+        background: #17221f;
+        box-shadow: 0 8px 30px rgb(15 30 25 / 18%);
+      }
+
+      .review-title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 800;
+      }
+
+      .review-title small {
+        display: block;
+        color: #b9c7c1;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .review-nav {
+        display: flex;
+        gap: 8px;
+      }
+
+      .review-nav button {
+        min-height: 40px;
+        padding: 9px 15px;
+        border: 1px solid #53615c;
+        border-radius: 999px;
+        color: #e8efec;
+        background: transparent;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .review-nav button[aria-selected="true"] {
+        border-color: #f3c35b;
+        color: #1d2824;
+        background: #f3c35b;
+      }
+
+      .concept {
+        display: none;
+        min-height: calc(100vh - 68px);
+      }
+
+      .concept.active {
+        display: block;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+      }
+
+      .brand-mark {
+        display: grid;
+        width: 38px;
+        height: 38px;
+        place-items: center;
+        border-radius: 13px;
+        color: white;
+        background: #cf3f32;
+      }
+
+      .brand-mark svg {
+        width: 22px;
+      }
+
+      .eyebrow {
+        margin: 0 0 12px;
+        color: #a13b30;
+        font-size: 12px;
+        font-weight: 900;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+      }
+
+      h1,
+      h2,
+      p {
+        margin-top: 0;
+      }
+
+      .primary {
+        min-height: 48px;
+        padding: 13px 20px;
+        border: 0;
+        border-radius: 12px;
+        color: white;
+        background: #c83e32;
+        box-shadow: 0 8px 20px rgb(158 46 37 / 20%);
+        font-weight: 850;
+      }
+
+      /* Concept A */
+      .quick {
+        padding: 28px clamp(20px, 5vw, 76px) 70px;
+        color: #182521;
+        background:
+          radial-gradient(circle at 92% 8%, #e7b947 0 8%, transparent 8.2%),
+          #fbfaf6;
+      }
+
+      .quick header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: clamp(60px, 10vw, 120px);
+      }
+
+      .quick header span:last-child {
+        color: #53615b;
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .quick-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 0.85fr) minmax(480px, 1.15fr);
+        gap: clamp(40px, 8vw, 120px);
+        align-items: center;
+        max-width: 1260px;
+        margin: 0 auto;
+      }
+
+      .quick-copy h1 {
+        max-width: 590px;
+        margin-bottom: 20px;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(46px, 6vw, 82px);
+        font-weight: 500;
+        line-height: 0.99;
+        letter-spacing: -0.055em;
+      }
+
+      .quick-copy > p:not(.eyebrow) {
+        max-width: 490px;
+        color: #56625d;
+        font-size: 18px;
+        line-height: 1.65;
+      }
+
+      .trust-row {
+        display: flex;
+        gap: 24px;
+        margin-top: 34px;
+        color: #52605a;
+        font-size: 13px;
+        font-weight: 750;
+      }
+
+      .planner-card {
+        padding: clamp(22px, 4vw, 40px);
+        border: 1px solid #e0ddd5;
+        border-radius: 24px;
+        background: white;
+        box-shadow: 0 24px 70px rgb(36 55 47 / 12%);
+      }
+
+      .planner-card h2 {
+        margin-bottom: 6px;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 30px;
+        font-weight: 500;
+      }
+
+      .planner-card .sub {
+        margin-bottom: 26px;
+        color: #718079;
+        font-size: 14px;
+      }
+
+      .fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+
+      .field {
+        display: grid;
+        gap: 8px;
+      }
+
+      .field.wide {
+        grid-column: 1 / -1;
+      }
+
+      .field label {
+        color: #47534e;
+        font-size: 12px;
+        font-weight: 850;
+      }
+
+      .field div {
+        min-height: 50px;
+        padding: 15px;
+        border: 1px solid #d7dcd9;
+        border-radius: 10px;
+        color: #24332d;
+        background: #fcfcfa;
+        font-size: 14px;
+      }
+
+      .planner-card .primary {
+        width: 100%;
+        margin-top: 22px;
+      }
+
+      /* Concept B */
+      .guided {
+        background: #f3eee4;
+      }
+
+      .guided-shell {
+        display: grid;
+        grid-template-columns: minmax(230px, 0.36fr) minmax(0, 1fr);
+        min-height: calc(100vh - 68px);
+      }
+
+      .guided-aside {
+        position: relative;
+        overflow: hidden;
+        padding: 34px clamp(24px, 4vw, 56px);
+        color: white;
+        background:
+          linear-gradient(180deg, rgb(25 61 48 / 12%), rgb(15 45 34 / 86%)),
+          linear-gradient(135deg, #7ba58e, #234d3d 56%, #132f26);
+      }
+
+      .guided-aside::before,
+      .guided-aside::after {
+        position: absolute;
+        content: "";
+        border-radius: 50% 50% 42% 58%;
+        opacity: 0.24;
+        transform: rotate(-18deg);
+      }
+
+      .guided-aside::before {
+        right: -90px;
+        bottom: 70px;
+        width: 360px;
+        height: 260px;
+        background: #d7d7a7;
+      }
+
+      .guided-aside::after {
+        right: 20px;
+        bottom: -120px;
+        width: 420px;
+        height: 270px;
+        background: #82a777;
+      }
+
+      .guided-aside .brand {
+        position: relative;
+        z-index: 2;
+      }
+
+      .progress {
+        position: relative;
+        z-index: 2;
+        margin-top: clamp(100px, 20vh, 190px);
+      }
+
+      .progress p {
+        margin-bottom: 18px;
+        color: #dbe8e2;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .progress ol {
+        display: grid;
+        gap: 22px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .progress li {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        color: #a9beb5;
+        font-size: 14px;
+        font-weight: 750;
+      }
+
+      .progress li span {
+        display: grid;
+        width: 30px;
+        height: 30px;
+        place-items: center;
+        border: 1px solid #6c8e7f;
+        border-radius: 50%;
+      }
+
+      .progress li.current {
+        color: white;
+      }
+
+      .progress li.current span {
+        border-color: #efbb58;
+        color: #1d332b;
+        background: #efbb58;
+      }
+
+      .guided-main {
+        display: grid;
+        align-content: center;
+        padding: 56px clamp(26px, 8vw, 120px);
+      }
+
+      .guided-content {
+        width: 100%;
+        max-width: 760px;
+        margin: 0 auto;
+      }
+
+      .step-count {
+        margin-bottom: 28px;
+        color: #8b7d6e;
+        font-size: 13px;
+        font-weight: 800;
+      }
+
+      .guided h1 {
+        max-width: 670px;
+        margin-bottom: 16px;
+        color: #18352b;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(42px, 5vw, 66px);
+        font-weight: 500;
+        line-height: 1.05;
+        letter-spacing: -0.045em;
+      }
+
+      .guided .intro {
+        margin-bottom: 34px;
+        color: #6b7069;
+        font-size: 17px;
+      }
+
+      .destination-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 14px;
+      }
+
+      .destination-choice {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 76px;
+        padding: 18px;
+        border: 1px solid #d8d1c5;
+        border-radius: 14px;
+        color: #283d35;
+        background: rgb(255 255 255 / 62%);
+        font-weight: 800;
+      }
+
+      .destination-choice.selected {
+        border: 2px solid #c84235;
+        background: #fff;
+        box-shadow: 0 10px 28px rgb(65 58 42 / 8%);
+      }
+
+      .destination-choice small {
+        display: block;
+        margin-top: 5px;
+        color: #7a817c;
+        font-weight: 550;
+      }
+
+      .guided-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 34px;
+      }
+
+      .guided-actions > span {
+        color: #737a74;
+        font-size: 13px;
+      }
+
+      /* Concept C */
+      .visual {
+        color: white;
+        background: #0c201a;
+      }
+
+      .visual header {
+        position: absolute;
+        z-index: 3;
+        top: 88px;
+        right: 0;
+        left: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 24px clamp(22px, 5vw, 76px);
+      }
+
+      .visual header nav {
+        display: flex;
+        gap: 25px;
+        color: #d7e0dc;
+        font-size: 13px;
+        font-weight: 750;
+      }
+
+      .visual-hero {
+        position: relative;
+        display: grid;
+        align-items: end;
+        min-height: calc(100vh - 68px);
+        overflow: hidden;
+        padding: 160px clamp(22px, 6vw, 90px) 55px;
+        background:
+          linear-gradient(90deg, rgb(8 27 21 / 94%) 0%, rgb(8 27 21 / 55%) 47%, rgb(8 27 21 / 18%) 100%),
+          radial-gradient(ellipse at 80% 28%, #e6ae5d 0 5%, transparent 5.2%),
+          linear-gradient(155deg, transparent 48%, #355d4e 48.2% 63%, #173a2e 63.2%);
+      }
+
+      .mountain {
+        position: absolute;
+        right: -8%;
+        bottom: -8%;
+        width: 66%;
+        height: 82%;
+        background:
+          linear-gradient(145deg, transparent 44%, rgb(174 185 141 / 90%) 44.4% 48%, transparent 48.4%),
+          linear-gradient(150deg, transparent 39%, #376550 39.3% 57%, transparent 57.3%),
+          linear-gradient(135deg, transparent 45%, #1c4636 45.3%);
+        clip-path: polygon(0 100%, 29% 37%, 45% 59%, 67% 14%, 100% 100%);
+        filter: drop-shadow(-20px 20px 30px rgb(0 0 0 / 25%));
+      }
+
+      .visual-copy {
+        position: relative;
+        z-index: 2;
+        align-self: center;
+        max-width: 650px;
+        margin-top: 40px;
+      }
+
+      .visual .eyebrow {
+        color: #f0bf66;
+      }
+
+      .visual h1 {
+        margin-bottom: 22px;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(52px, 7.6vw, 104px);
+        font-weight: 500;
+        line-height: 0.91;
+        letter-spacing: -0.06em;
+      }
+
+      .visual-copy > p:not(.eyebrow) {
+        max-width: 530px;
+        color: #d5dfda;
+        font-size: 18px;
+        line-height: 1.6;
+      }
+
+      .visual-search {
+        display: flex;
+        max-width: 590px;
+        margin-top: 32px;
+        padding: 7px;
+        border: 1px solid rgb(255 255 255 / 22%);
+        border-radius: 15px;
+        background: rgb(255 255 255 / 12%);
+        backdrop-filter: blur(14px);
+      }
+
+      .visual-search input {
+        flex: 1;
+        min-width: 0;
+        padding: 12px 14px;
+        border: 0;
+        outline: 0;
+        color: white;
+        background: transparent;
+      }
+
+      .visual-search input::placeholder {
+        color: #c7d2cd;
+      }
+
+      .visual-search .primary {
+        background: #ecb956;
+        color: #1e2d27;
+        box-shadow: none;
+      }
+
+      .place-strip {
+        position: relative;
+        z-index: 2;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(140px, 210px));
+        gap: 12px;
+        justify-content: end;
+        align-self: end;
+      }
+
+      .place {
+        min-height: 130px;
+        padding: 16px;
+        border: 1px solid rgb(255 255 255 / 18%);
+        border-radius: 16px;
+        background:
+          linear-gradient(180deg, transparent, rgb(5 20 15 / 86%)),
+          linear-gradient(145deg, #819d7b, #294a3c);
+      }
+
+      .place:nth-child(2) {
+        background:
+          linear-gradient(180deg, transparent, rgb(5 20 15 / 86%)),
+          linear-gradient(145deg, #aa8b69, #4c3931);
+      }
+
+      .place:nth-child(3) {
+        background:
+          linear-gradient(180deg, transparent, rgb(5 20 15 / 86%)),
+          linear-gradient(145deg, #6c92a0, #263f49);
+      }
+
+      .place span {
+        display: block;
+        margin-top: 70px;
+        font-weight: 850;
+      }
+
+      .place small {
+        color: #d6ded9;
+      }
+
+      .concept-note {
+        position: fixed;
+        z-index: 30;
+        right: 16px;
+        bottom: 16px;
+        max-width: 300px;
+        padding: 12px 16px;
+        border: 1px solid rgb(255 255 255 / 15%);
+        border-radius: 12px;
+        color: white;
+        background: rgb(20 30 27 / 92%);
+        box-shadow: 0 12px 30px rgb(0 0 0 / 22%);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      @media (max-width: 850px) {
+        .review-bar {
+          position: relative;
+          display: block;
+        }
+
+        .review-nav {
+          margin-top: 12px;
+          overflow-x: auto;
+          padding-bottom: 2px;
+        }
+
+        .review-nav button {
+          flex: 0 0 auto;
+        }
+
+        .quick header {
+          margin-bottom: 56px;
+        }
+
+        .quick-layout {
+          grid-template-columns: 1fr;
+          gap: 35px;
+        }
+
+        .quick-copy h1 {
+          font-size: clamp(44px, 12vw, 68px);
+        }
+
+        .guided-shell {
+          grid-template-columns: 1fr;
+        }
+
+        .guided-aside {
+          padding: 20px;
+        }
+
+        .progress {
+          margin-top: 30px;
+        }
+
+        .progress ol {
+          grid-template-columns: repeat(4, 1fr);
+          gap: 8px;
+        }
+
+        .progress li {
+          display: grid;
+          justify-items: center;
+          font-size: 10px;
+          text-align: center;
+        }
+
+        .guided-main {
+          padding: 42px 20px 80px;
+        }
+
+        .visual header {
+          position: absolute;
+          top: 145px;
+        }
+
+        .visual header nav {
+          display: none;
+        }
+
+        .visual-hero {
+          min-height: calc(100vh - 130px);
+          padding-top: 145px;
+        }
+
+        .mountain {
+          width: 100%;
+          opacity: 0.5;
+        }
+
+        .place-strip {
+          grid-template-columns: repeat(3, 1fr);
+          justify-content: stretch;
+          margin-top: 50px;
+        }
+
+        .concept-note {
+          display: none;
+        }
+      }
+
+      @media (max-width: 560px) {
+        .review-title {
+          align-items: flex-start;
+        }
+
+        .quick {
+          padding-inline: 18px;
+        }
+
+        .quick header span:last-child {
+          display: none;
+        }
+
+        .fields,
+        .destination-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .trust-row {
+          display: grid;
+          gap: 8px;
+        }
+
+        .guided h1 {
+          font-size: 42px;
+        }
+
+        .guided-actions {
+          align-items: flex-start;
+          gap: 18px;
+          flex-direction: column;
+        }
+
+        .visual h1 {
+          font-size: 54px;
+        }
+
+        .visual-search {
+          display: grid;
+        }
+
+        .place-strip {
+          grid-template-columns: 1fr;
+        }
+
+        .place:nth-child(n + 2) {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="review-bar">
+      <div class="review-title">
+        <span>ChinaEasy Explorer</span>
+        <small>Concept review · no live connections</small>
+      </div>
+      <nav class="review-nav" aria-label="Choose a design concept">
+        <button type="button" data-target="quick" aria-selected="true">A · Quick planner</button>
+        <button type="button" data-target="guided" aria-selected="false">B · Guided builder</button>
+        <button type="button" data-target="visual" aria-selected="false">C · Visual explorer</button>
+      </nav>
+    </div>
+
+    <main>
+      <section class="concept quick active" id="quick" aria-labelledby="quick-title">
+        <header>
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 21s6-5.1 6-11a6 6 0 1 0-12 0c0 5.9 6 11 6 11Z" />
+                <circle cx="12" cy="10" r="2" />
+              </svg>
+            </span>
+            ChinaEasy
+          </div>
+          <span>Saved trips &nbsp; · &nbsp; Sign in</span>
+        </header>
+
+        <div class="quick-layout">
+          <div class="quick-copy">
+            <p class="eyebrow">Concept A · Direct utility</p>
+            <h1>Your China trip, sorted.</h1>
+            <p>
+              Pick a destination and dates. We’ll shape the days, stays, and essential
+              details into one practical plan.
+            </p>
+            <div class="trust-row">
+              <span>✓ Dated daily plan</span>
+              <span>✓ Hotel suggestions</span>
+              <span>✓ Free to start</span>
+            </div>
+          </div>
+
+          <div class="planner-card">
+            <h2>Start planning</h2>
+            <p class="sub">Your dates automatically determine the trip duration.</p>
+            <div class="fields">
+              <div class="field wide">
+                <label>DESTINATION</label>
+                <div>Dalian, Liaoning</div>
+              </div>
+              <div class="field">
+                <label>CHECK-IN</label>
+                <div>10 Oct 2026</div>
+              </div>
+              <div class="field">
+                <label>CHECK-OUT</label>
+                <div>14 Oct 2026</div>
+              </div>
+              <div class="field">
+                <label>TRAVELLERS</label>
+                <div>2 adults</div>
+              </div>
+              <div class="field">
+                <label>BUDGET</label>
+                <div>Mid-range</div>
+              </div>
+            </div>
+            <button class="primary" type="button">Create my 4-day itinerary →</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="concept guided" id="guided" aria-labelledby="guided-title">
+        <div class="guided-shell">
+          <aside class="guided-aside">
+            <div class="brand">
+              <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 21s6-5.1 6-11a6 6 0 1 0-12 0c0 5.9 6 11 6 11Z" />
+                  <circle cx="12" cy="10" r="2" />
+                </svg>
+              </span>
+              ChinaEasy
+            </div>
+            <div class="progress">
+              <p>Your trip</p>
+              <ol>
+                <li class="current"><span>1</span> Destination</li>
+                <li><span>2</span> Dates</li>
+                <li><span>3</span> Travellers</li>
+                <li><span>4</span> Style</li>
+              </ol>
+            </div>
+          </aside>
+
+          <div class="guided-main">
+            <div class="guided-content">
+              <p class="step-count">STEP 1 OF 4 · ABOUT 2 MINUTES</p>
+              <h1 id="guided-title">Where would you like China to surprise you?</h1>
+              <p class="intro">
+                Choose a starting point. You can refine the pace and interests later.
+              </p>
+              <div class="destination-grid">
+                <button class="destination-choice selected" type="button">
+                  <span>Dalian <small>Coast · food · architecture</small></span>
+                  <span>✓</span>
+                </button>
+                <button class="destination-choice" type="button">
+                  <span>Beijing <small>History · culture · icons</small></span>
+                  <span>→</span>
+                </button>
+                <button class="destination-choice" type="button">
+                  <span>Chengdu <small>Food · pandas · laid-back</small></span>
+                  <span>→</span>
+                </button>
+                <button class="destination-choice" type="button">
+                  <span>Explore all China <small>Browse by region or interest</small></span>
+                  <span>→</span>
+                </button>
+              </div>
+              <div class="guided-actions">
+                <span>You can change this before generating.</span>
+                <button class="primary" type="button">Continue to dates →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="concept visual" id="visual" aria-labelledby="visual-title">
+        <header>
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 21s6-5.1 6-11a6 6 0 1 0-12 0c0 5.9 6 11 6 11Z" />
+                <circle cx="12" cy="10" r="2" />
+              </svg>
+            </span>
+            ChinaEasy
+          </div>
+          <nav aria-label="Concept navigation">
+            <span>Destinations</span>
+            <span>Trip ideas</span>
+            <span>Saved trips</span>
+            <span>Sign in</span>
+          </nav>
+        </header>
+
+        <div class="visual-hero">
+          <div class="mountain" aria-hidden="true"></div>
+          <div class="visual-copy">
+            <p class="eyebrow">Concept C · Visual discovery</p>
+            <h1 id="visual-title">China is closer than you think.</h1>
+            <p>
+              From misty mountain paths to late-night food streets, find the place
+              that fits your pace—then turn it into a trip.
+            </p>
+            <div class="visual-search">
+              <input
+                aria-label="Search destinations"
+                placeholder="Try Dalian, ancient towns, or food..."
+              />
+              <button class="primary" type="button">Explore China</button>
+            </div>
+          </div>
+
+          <div class="place-strip" aria-label="Featured destinations">
+            <div class="place"><span>Guilin</span><small>Karst landscapes</small></div>
+            <div class="place"><span>Xi’an</span><small>Living history</small></div>
+            <div class="place"><span>Dalian</span><small>Coastal energy</small></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="concept-note">
+      These are design concepts only. Buttons, accounts, APIs, n8n, and hotel
+      providers are intentionally disconnected.
+    </div>
+
+    <script>
+      const buttons = document.querySelectorAll("[data-target]");
+      const concepts = document.querySelectorAll(".concept");
+
+      buttons.forEach((button) => {
+        button.addEventListener("click", () => {
+          const target = button.dataset.target;
+          buttons.forEach((item) =>
+            item.setAttribute("aria-selected", String(item === button)),
+          );
+          concepts.forEach((concept) => {
+            concept.classList.toggle("active", concept.id === target);
+          });
+        });
+      });
+    </script>
+  </body>
+</html>
