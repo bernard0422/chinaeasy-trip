@@ -139,12 +139,6 @@ export const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({ itinerary })
         </div>
       </div>
 
-      <HotelRecommendations
-        hotels={itinerary.hotels ?? []}
-        notice={itinerary.hotelNotice}
-        source={itinerary.hotelSource}
-      />
-
       {/* Daily Itinerary */}
       <div className="space-y-4">
         {itinerary.plan.map((dayPlan) => {
@@ -207,6 +201,12 @@ export const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({ itinerary })
           );
         })}
       </div>
+
+      <HotelRecommendations
+        hotels={itinerary.hotels ?? []}
+        notice={itinerary.hotelNotice}
+        source={itinerary.hotelSource}
+      />
 
       {/* Info Banner */}
       <div className="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4">

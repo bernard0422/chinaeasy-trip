@@ -24,7 +24,6 @@ function futureDate(daysFromToday: number): string {
 
 export function TripForm({ onSubmit, isLoading }: TripFormProps) {
   const [selectedCity, setSelectedCity] = useState('');
-  const [selectedDays, setSelectedDays] = useState(5);
   const [checkInDate, setCheckInDate] = useState(() => futureDate(30));
   const [checkOutDate, setCheckOutDate] = useState(() => futureDate(35));
   const [budget, setBudget] = useState<BudgetLevel>('mid-range');
@@ -39,19 +38,21 @@ export function TripForm({ onSubmit, isLoading }: TripFormProps) {
   const stayDays = checkInDate && checkOutDate
     ? Math.round((new Date(`${checkOutDate}T12:00:00`).getTime() - new Date(`${checkInDate}T12:00:00`).getTime()) / 86400000)
     : 0;
+  const tripDays = stayDays > 0 ? stayDays + 1 : 0;
   const dateError = checkInDate < today
     ? 'Check-in cannot be in the past.'
     : stayDays < 1
       ? 'Check-out must be after check-in.'
+      : tripDays > 30
+        ? 'The date range cannot exceed 30 travel days.'
       : '';
-  const durationDiffers = stayDays > 0 && selectedDays !== stayDays + 1;
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedCity || dateError || rooms > adults) return;
     onSubmit({
       city: selectedCity,
-      days: selectedDays,
+      days: tripDays,
       checkInDate,
       checkOutDate,
       budget,
@@ -91,6 +92,17 @@ export function TripForm({ onSubmit, isLoading }: TripFormProps) {
     setSelectedCity(cityName);
     setSearchQuery(cityName);
     setIsDropdownOpen(false);
+  };
+
+  const handleCheckInChange = (value: string) => {
+    setCheckInDate(value);
+    if (!value) return;
+
+    const nextDay = new Date(`${value}T12:00:00`);
+    nextDay.setDate(nextDay.getDate() + 1);
+    if (!checkOutDate || checkOutDate <= value) {
+      setCheckOutDate(toDateInputValue(nextDay));
+    }
   };
 
   return (
@@ -161,16 +173,16 @@ export function TripForm({ onSubmit, isLoading }: TripFormProps) {
           </div>
 
           <Field label="Check-in" icon={<Calendar className="w-4 h-4" />}>
-            <input type="date" value={checkInDate} min={today} onChange={(event) => setCheckInDate(event.target.value)} className="field-control" required />
+            <input type="date" value={checkInDate} min={today} onChange={(event) => handleCheckInChange(event.target.value)} className="field-control" required />
           </Field>
           <Field label="Check-out" icon={<Calendar className="w-4 h-4" />}>
             <input type="date" value={checkOutDate} min={checkInDate || today} onChange={(event) => setCheckOutDate(event.target.value)} className="field-control" required />
           </Field>
 
-          <Field label="Itinerary duration" icon={<Calendar className="w-4 h-4" />}>
-            <select value={selectedDays} onChange={(event) => setSelectedDays(Number(event.target.value))} className="field-control">
-              {Array.from({ length: 30 }, (_, index) => index + 1).map((day) => <option key={day} value={day}>{day} {day === 1 ? 'day' : 'days'}</option>)}
-            </select>
+          <Field label="Trip length" icon={<Calendar className="w-4 h-4" />}>
+            <div className="field-control flex items-center bg-gray-50 text-gray-800" aria-live="polite">
+              {tripDays > 0 ? `${tripDays} travel days · ${stayDays} ${stayDays === 1 ? 'night' : 'nights'}` : 'Select your dates'}
+            </div>
           </Field>
           <Field label="Budget" icon={<Hotel className="w-4 h-4" />}>
             <select value={budget} onChange={(event) => setBudget(event.target.value as BudgetLevel)} className="field-control">
@@ -201,11 +213,6 @@ export function TripForm({ onSubmit, isLoading }: TripFormProps) {
         </div>
 
         {dateError && <p className="mt-4 text-sm text-red-600" role="alert">{dateError}</p>}
-        {!dateError && durationDiffers && (
-          <p className="mt-4 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-3">
-            Your {selectedDays}-day itinerary differs from the {stayDays + 1} calendar days covered by the hotel stay.
-          </p>
-        )}
 
         <button type="submit" disabled={isLoading || !selectedCity || Boolean(dateError)} className="mt-6 w-full bg-[#0071C2] hover:bg-[#003B95] text-white font-semibold py-3.5 px-6 rounded-md disabled:opacity-50 flex items-center justify-center gap-2">
           {isLoading ? <><span className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent" /> Planning...</> : <><Search className="w-5 h-5" /> Build trip plan</>}

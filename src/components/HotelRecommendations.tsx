@@ -11,7 +11,7 @@ export function HotelRecommendations({ hotels, notice, source }: HotelRecommenda
   if (hotels.length === 0) return null;
 
   return (
-    <section className="mb-6" aria-labelledby="recommended-stays">
+    <section className="mt-8 mb-6" aria-labelledby="recommended-stays">
       <div className="flex items-end justify-between gap-4 mb-4">
         <div>
           <p className="text-sm font-semibold text-[#0071C2] uppercase tracking-wide">Where to stay</p>
