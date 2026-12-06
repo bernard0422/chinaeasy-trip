@@ -13,10 +13,11 @@ export const TripForm: React.FC<TripFormProps> = ({ onSubmit, isLoading }) => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const canSubmit = !isLoading && selectedCity !== '' && searchQuery === selectedCity;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedCity) {
+    if (canSubmit) {
       onSubmit(selectedCity, selectedDays);
     }
   };
@@ -104,10 +105,13 @@ export const TripForm: React.FC<TripFormProps> = ({ onSubmit, isLoading }) => {
             
             <div className="relative">
               <input
+                id="city"
                 type="text"
+                aria-describedby="city-help"
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
+                  setSelectedCity('');
                   setIsDropdownOpen(true);
                 }}
                 onFocus={() => setIsDropdownOpen(true)}
@@ -117,6 +121,9 @@ export const TripForm: React.FC<TripFormProps> = ({ onSubmit, isLoading }) => {
               />
               <ChevronDown className={`absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
             </div>
+            <p id="city-help" className="mt-1 text-sm text-gray-600">
+              Choose a city from the suggestions.
+            </p>
 
             {/* Custom Dropdown with Option Groups */}
             {isDropdownOpen && (
@@ -194,7 +201,7 @@ export const TripForm: React.FC<TripFormProps> = ({ onSubmit, isLoading }) => {
 
         <button
           type="submit"
-          disabled={isLoading || !selectedCity}
+          disabled={!canSubmit}
           className="mt-6 w-full bg-[#0071C2] hover:bg-[#003B95] text-white font-semibold py-3.5 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-base"
         >
           {isLoading ? (
